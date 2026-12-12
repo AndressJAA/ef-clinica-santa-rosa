@@ -19,6 +19,7 @@ final class Cita
     public const MODALIDAD_PARTICULAR = 'PARTICULAR';
     public const MODALIDAD_CONVENIO = 'CONVENIO';
     public const MODALIDAD_SEGURO = 'SEGURO';
+    public const MODALIDAD_OTROS = 'OTROS';
 
     public const ESTADOS_VALIDOS = [
         self::ESTADO_PENDIENTE,

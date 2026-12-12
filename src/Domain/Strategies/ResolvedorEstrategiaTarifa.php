@@ -21,6 +21,7 @@ final class ResolvedorEstrategiaTarifa
                 new TarifaParticularStrategy(),
                 new TarifaConvenioStrategy(),
                 new TarifaSeguroStrategy(),
+                new TarifaOtrosStrategy(),
             ];
         }
 
