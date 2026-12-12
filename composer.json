@@ -1,0 +1,27 @@
+{
+    "name": "clinica-santa-rosa/sistema-citas",
+    "description": "Sistema de Gestión de Citas Médicas - Clínica Médica Santa Rosa de Chincha (Caso A)",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.0.2 || ^8.1 || ^8.2 || ^8.3",
+        "illuminate/database": "^9.52",
+        "vlucas/phpdotenv": "^5.5",
+        "phpmailer/phpmailer": "^7.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "ClinicaSantaRosa\\": "src/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "sort-packages": true,
+        "audit": {
+            "block-insecure": false
+        }
+    },
+    "scripts": {
+        "start": "php -S 127.0.0.1:8000 -t public public/index.php"
+    }
+}

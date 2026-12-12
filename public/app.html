@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Clínica Médica Santa Rosa de Chincha — Gestión de Citas</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        clinica: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            600: '#0284c7',
+                            700: '#0369a1',
+                            800: '#075985',
+                            900: '#0c4a6e'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Contenedor de Toast -->
+    <div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2 max-w-md"></div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-clinica-900 via-clinica-800 to-teal-800 text-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center text-2xl font-bold border border-white/20">
+                    +
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Clínica Médica Santa Rosa de Chincha</h1>
+                    <p class="text-xs sm:text-sm text-sky-100">Sistema Integral de Reservas, Tarifas y Atención Ambulatoria (Bloques 30 min)</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+                <span id="badge-sistema" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/20 border border-emerald-300/40 text-emerald-100 font-medium">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Verificando servidor...
+                </span>
+            </div>
+        </div>
+
+        <!-- Navegación -->
+        <nav class="bg-black/15 border-t border-white/10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto gap-1 py-2" id="nav-tabs">
+                <button data-tab="citas" class="tab-btn px-4 py-2 rounded-lg text-sm font-semibold bg-white text-clinica-900 shadow-sm whitespace-nowrap">
+                    Citas y Agenda
+                </button>
+                <button data-tab="pacientes" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-sky-100 hover:bg-white/10 whitespace-nowrap">
+                    Pacientes (DNI e Historial)
+                </button>
+                <button data-tab="catalogo" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-sky-100 hover:bg-white/10 whitespace-nowrap">
+                    Médicos y Especialidades
+                </button>
+                <button data-tab="correos" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-sky-100 hover:bg-white/10 whitespace-nowrap flex items-center gap-1.5">
+                    Correos Enviados
+                    <span id="badge-correos-count" class="px-1.5 py-0.5 text-xs rounded-full bg-amber-400 text-slate-900 font-bold">0</span>
+                </button>
+                <button data-tab="reportes" class="tab-btn px-4 py-2 rounded-lg text-sm font-medium text-sky-100 hover:bg-white/10 whitespace-nowrap">
+                    Reporte Cierre del Día
+                </button>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- TAB 1: CITAS Y AGENDA -->
+        <section id="tab-citas" class="tab-panel space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Formulario de Reserva -->
+                <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                    <div class="border-b border-slate-100 pb-3">
+                        <h2 class="text-lg font-bold text-slate-900">Nueva Reserva de Cita</h2>
+                        <p class="text-xs text-slate-500">Toda cita inicia en estado <strong>PENDIENTE</strong> en bloques exactos de 30 minutos.</p>
+                    </div>
+
+                    <!-- Paso 1: Paciente por DNI -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">1. Localizar Paciente por DNI (8 dígitos)</label>
+                        <div class="flex gap-2">
+                            <input type="text" id="reserva-dni" maxlength="8" placeholder="Ej. 72345618"
+                                class="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-clinica-600 focus:border-clinica-600 outline-none" />
+                            <button type="button" id="btn-buscar-paciente-reserva"
+                                class="px-4 py-2 rounded-lg bg-clinica-700 hover:bg-clinica-800 text-white text-sm font-semibold transition">
+                                Buscar
+                            </button>
+                        </div>
+                        <div id="reserva-paciente-info" class="hidden rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-900"></div>
+                        <div id="reserva-paciente-error" class="hidden rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900">
+                            Paciente no encontrado. <button type="button" onclick="irARegistrarPaciente()" class="underline font-bold">Registrar nuevo paciente</button>
+                        </div>
+                    </div>
+
+                    <!-- Paso 2: Especialidad, Médico y Fecha -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">2. Especialidad</label>
+                            <select id="reserva-especialidad" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                                <option value="">Todas las especialidades</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Fecha de Cita</label>
+                            <input type="date" id="reserva-fecha" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Médico</label>
+                        <select id="reserva-medico" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+                    </div>
+
+                    <!-- Grilla de Bloques de 30 minutos -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">3. Bloque Horario (30 min)</label>
+                            <span class="text-[11px] text-slate-500">Verde: Libre | Gris: Ocupado</span>
+                        </div>
+                        <div id="reserva-bloques" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 max-h-48 overflow-y-auto p-1 border border-slate-100 rounded-lg bg-slate-50"></div>
+                        <input type="hidden" id="reserva-hora-inicio" />
+                    </div>
+
+                    <!-- Paso 4: Modalidad y Cotización Exacta -->
+                    <div class="space-y-2">
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600">4. Modalidad de Atención (Tarifa Strategy)</label>
+                        <select id="reserva-modalidad" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+                            <option value="PARTICULAR">PARTICULAR (100% tarifa base)</option>
+                            <option value="CONVENIO">CONVENIO (20% descuento)</option>
+                            <option value="SEGURO">SEGURO (Monto fijo S/ 30.00)</option>
+                        </select>
+                    </div>
+
+                    <div id="reserva-cotizacion" class="rounded-xl bg-clinica-50 border border-clinica-200 p-3.5 text-sm">
+                        <div class="flex items-center justify-between text-xs text-clinica-800">
+                            <span>Tarifa base especialidad:</span>
+                            <span id="cotizacion-base" class="font-semibold">S/ 0.00</span>
+                        </div>
+                        <div class="flex items-center justify-between mt-1">
+                            <span class="font-bold text-clinica-900">Importe exacto a pagar:</span>
+                            <span id="cotizacion-final" class="text-lg font-extrabold text-clinica-700">S/ 0.00</span>
+                        </div>
+                        <p id="cotizacion-regla" class="text-[11px] text-clinica-700 mt-1"></p>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Observaciones (Opcional)</label>
+                        <input type="text" id="reserva-observaciones" placeholder="Motivo de consulta o referencia..."
+                            class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                    </div>
+
+                    <button type="button" id="btn-reservar-cita"
+                        class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm transition">
+                        Reservar Cita (Estado PENDIENTE)
+                    </button>
+                </div>
+
+                <!-- Lista de Citas y Máquina de Estados -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Agenda de Citas Médicas</h2>
+                            <p class="text-xs text-slate-500">Flujo estricto: PENDIENTE → CONFIRMADA → ATENDIDA (o CANCELADA).</p>
+                        </div>
+                        <button type="button" id="btn-refrescar-citas" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 self-start">
+                            Actualizar
+                        </button>
+                    </div>
+
+                    <!-- Filtros -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="date" id="filtro-citas-fecha" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm" />
+                        <select id="filtro-citas-medico" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            <option value="">Todos los médicos</option>
+                        </select>
+                        <select id="filtro-citas-estado" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm bg-white">
+                            <option value="">Todos los estados</option>
+                            <option value="PENDIENTE">PENDIENTE</option>
+                            <option value="CONFIRMADA">CONFIRMADA</option>
+                            <option value="ATENDIDA">ATENDIDA</option>
+                            <option value="CANCELADA">CANCELADA</option>
+                        </select>
+                    </div>
+
+                    <div id="lista-citas" class="space-y-3 max-h-[680px] overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: PACIENTES -->
+        <section id="tab-pacientes" class="tab-panel hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Registro de Paciente -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                        <h2 class="text-lg font-bold text-slate-900 border-b border-slate-100 pb-2">Registrar Nuevo Paciente</h2>
+                        <form id="form-nuevo-paciente" class="space-y-3">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">DNI (8 dígitos)</label>
+                                    <input type="text" id="pac-dni" maxlength="8" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="8 dígitos" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label>
+                                    <input type="text" id="pac-telefono" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="956000111" />
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nombres</label>
+                                    <input type="text" id="pac-nombres" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Apellidos</label>
+                                    <input type="text" id="pac-apellidos" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Correo Electrónico</label>
+                                <input type="email" id="pac-email" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="paciente@correo.pe" />
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Dirección</label>
+                                <input type="text" id="pac-direccion" required class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Av. / Calle, Chincha" />
+                            </div>
+                            <button type="submit" class="w-full py-2.5 rounded-xl bg-clinica-700 hover:bg-clinica-800 text-white font-bold text-sm">
+                                Registrar Paciente
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Lista rápida de pacientes -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-sm font-bold text-slate-900">Pacientes Registrados</h3>
+                            <input type="text" id="filtro-lista-dni" maxlength="8" placeholder="Filtrar DNI..." class="rounded-lg border border-slate-300 px-2.5 py-1 text-xs w-32" />
+                        </div>
+                        <div id="lista-pacientes" class="space-y-2 max-h-72 overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Buscar por DNI, Editar Contacto e Historial Completo -->
+                <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                    <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-900">Ficha del Paciente e Historial de Citas</h2>
+                            <p class="text-xs text-slate-500">Localice por DNI para actualizar contacto y revisar historial completo.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="buscar-dni-ficha" maxlength="8" placeholder="DNI 8 dígitos" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm w-36" />
+                            <button type="button" id="btn-buscar-dni-ficha" class="px-3 py-1.5 rounded-lg bg-clinica-700 text-white text-sm font-semibold">Localizar</button>
+                        </div>
+                    </div>
+
+                    <div id="ficha-paciente-vacia" class="text-center py-12 text-slate-400 text-sm">
+                        Busque un paciente por DNI o selecciónelo de la lista para ver su ficha e historial completo.
+                    </div>
+
+                    <div id="ficha-paciente-contenido" class="hidden space-y-5">
+                        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <h3 id="ficha-nombre" class="text-base font-bold text-slate-900"></h3>
+                                    <span id="ficha-dni" class="text-xs font-mono text-clinica-700 font-semibold"></span>
+                                </div>
+                            </div>
+                            <form id="form-actualizar-contacto" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                <input type="hidden" id="ficha-paciente-id" />
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Teléfono</label>
+                                    <input type="text" id="ficha-telefono" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Correo</label>
+                                    <input type="email" id="ficha-email" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white" />
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">Dirección</label>
+                                    <input type="text" id="ficha-direccion" required class="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm bg-white" />
+                                </div>
+                                <div class="sm:col-span-3 flex justify-end">
+                                    <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                                        Guardar Cambios de Contacto
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-800 mb-2">Historial Completo de Citas (incluye cerradas)</h4>
+                            <div id="ficha-historial-citas" class="space-y-2 max-h-80 overflow-y-auto"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: MÉDICOS Y ESPECIALIDADES -->
+        <section id="tab-catalogo" class="tab-panel hidden space-y-6">
+            <div>
+                <h2 class="text-lg font-bold text-slate-900 mb-3">Especialidades Médicas y Tarifas Base</h2>
+                <div id="grid-especialidades" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4"></div>
+            </div>
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+                <h2 class="text-lg font-bold text-slate-900 mb-3">Staff Médico Asociado (Bloques de 30 minutos)</h2>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs uppercase bg-slate-100 text-slate-600">
+                            <tr>
+                                <th class="px-4 py-2.5">CMP</th>
+                                <th class="px-4 py-2.5">Médico</th>
+                                <th class="px-4 py-2.5">Especialidad</th>
+                                <th class="px-4 py-2.5">Tarifa Base</th>
+                                <th class="px-4 py-2.5">Jornada (30 min)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-medicos" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 4: BANDEJA DE CORREOS ENVIADOS -->
+        <section id="tab-correos" class="tab-panel hidden space-y-4">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Bandeja de Correos Enviados (NotificadorCorreoAdapter)</h2>
+                        <p class="text-xs text-slate-500">Registro automático al confirmar, reprogramar o cancelar citas (SMTP si hay credenciales, o registro local verificable).</p>
+                    </div>
+                    <button type="button" id="btn-refrescar-correos" class="px-3 py-1.5 rounded-lg bg-clinica-700 text-white text-xs font-semibold self-start">
+                        Actualizar Bandeja
+                    </button>
+                </div>
+                <div id="lista-correos" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- TAB 5: REPORTE DE CIERRE DEL DÍA -->
+        <section id="tab-reportes" class="tab-panel hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5">
+                <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-slate-100 pb-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900">Reporte de Cierre del Día por Médico</h2>
+                        <p class="text-xs text-slate-500">Resumen de citas atendidas, canceladas y monto total cobrado por atenciones completadas.</p>
+                    </div>
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Médico</label>
+                            <select id="reporte-medico" class="rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">Fecha Programada</label>
+                            <input type="date" id="reporte-fecha" class="rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                        </div>
+                        <button type="button" id="btn-generar-reporte" class="px-4 py-2 rounded-lg bg-clinica-700 hover:bg-clinica-800 text-white text-sm font-bold">
+                            Generar Reporte
+                        </button>
+                    </div>
+                </div>
+
+                <!-- KPIs -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-4">
+                        <p class="text-xs font-semibold text-emerald-700 uppercase">Total Citas Atendidas</p>
+                        <p id="kpi-atendidas" class="text-3xl font-extrabold text-emerald-900 mt-1">0</p>
+                    </div>
+                    <div class="rounded-xl bg-rose-50 border border-rose-200 p-4">
+                        <p class="text-xs font-semibold text-rose-700 uppercase">Total Citas Canceladas</p>
+                        <p id="kpi-canceladas" class="text-3xl font-extrabold text-rose-900 mt-1">0</p>
+                    </div>
+                    <div class="rounded-xl bg-clinica-50 border border-clinica-200 p-4">
+                        <p class="text-xs font-semibold text-clinica-700 uppercase">Monto Total Cobrado (Atendidas)</p>
+                        <p id="kpi-monto" class="text-3xl font-extrabold text-clinica-900 mt-1">S/ 0.00</p>
+                    </div>
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-4">
+                        <p class="text-xs font-semibold text-amber-700 uppercase">Pendientes / Confirmadas</p>
+                        <p id="kpi-activas" class="text-3xl font-extrabold text-amber-900 mt-1">0</p>
+                    </div>
+                </div>
+
+                <!-- Detalle del día -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-sm text-left">
+                        <thead class="text-xs uppercase bg-slate-100 text-slate-600">
+                            <tr>
+                                <th class="px-4 py-2.5">Código</th>
+                                <th class="px-4 py-2.5">Horario (30 min)</th>
+                                <th class="px-4 py-2.5">Paciente</th>
+                                <th class="px-4 py-2.5">Modalidad</th>
+                                <th class="px-4 py-2.5">Estado</th>
+                                <th class="px-4 py-2.5 text-right">Importe</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabla-reporte-citas" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal de Reprogramación -->
+    <div id="modal-reprogramar" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                    <h3 class="text-lg font-bold text-slate-900">Reprogramar Cita</h3>
+                    <p id="reprog-info-actual" class="text-xs text-slate-500"></p>
+                </div>
+                <button type="button" onclick="cerrarModalReprogramar()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+            </div>
+            <input type="hidden" id="reprog-cita-id" />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Médico</label>
+                    <select id="reprog-medico" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nueva Fecha</label>
+                    <input type="date" id="reprog-fecha" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                </div>
+            </div>
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-semibold text-slate-600">Nuevo Bloque de 30 minutos</label>
+                    <span class="text-[11px] text-slate-400">Si el bloque está ocupado devolverá HTTP 409</span>
+                </div>
+                <div id="reprog-bloques" class="grid grid-cols-4 gap-1.5 max-h-44 overflow-y-auto p-1 border border-slate-100 rounded-lg bg-slate-50"></div>
+                <div class="mt-2 flex items-center gap-2">
+                    <label class="text-xs text-slate-600">Hora inicio (HH:MM):</label>
+                    <input type="text" id="reprog-hora-inicio" placeholder="09:00" class="w-24 rounded-lg border border-slate-300 px-2.5 py-1 text-sm font-mono" />
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="cerrarModalReprogramar()" class="px-4 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-sm font-semibold text-slate-700">
+                    Cancelar
+                </button>
+                <button type="button" id="btn-confirmar-reprogramacion" class="px-4 py-2 rounded-lg bg-clinica-700 hover:bg-clinica-800 text-white text-sm font-bold">
+                    Guardar Reprogramación
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-3 text-center text-xs text-slate-500">
+        Clínica Médica Santa Rosa de Chincha • Arquitectura DDD, MVC &amp; SOLID (PHP 8.2 + Eloquent ORM + MySQL)
+    </footer>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
