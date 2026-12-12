@@ -73,8 +73,22 @@ final class EloquentCitaRepository implements CitaRepositoryInterface
 
     public function existeSolapamiento(int $medicoId, IntervaloTiempo $intervalo, ?int $excluirCitaId = null): bool
     {
+        return $this->existeSolapamientoPorColumna('medico_id', $medicoId, $intervalo, $excluirCitaId);
+    }
+
+    public function existeSolapamientoPaciente(int $pacienteId, IntervaloTiempo $intervalo, ?int $excluirCitaId = null): bool
+    {
+        return $this->existeSolapamientoPorColumna('paciente_id', $pacienteId, $intervalo, $excluirCitaId);
+    }
+
+    private function existeSolapamientoPorColumna(
+        string $columna,
+        int $entidadId,
+        IntervaloTiempo $intervalo,
+        ?int $excluirCitaId = null
+    ): bool {
         $query = CitaModel::query()
-            ->where('medico_id', $medicoId)
+            ->where($columna, $entidadId)
             ->whereIn('estado', [Cita::ESTADO_PENDIENTE, Cita::ESTADO_CONFIRMADA])
             ->where('fecha_hora_inicio', '<', $intervalo->finSql())
             ->where('fecha_hora_fin', '>', $intervalo->inicioSql());

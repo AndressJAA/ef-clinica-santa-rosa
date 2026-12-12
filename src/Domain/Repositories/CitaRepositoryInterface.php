@@ -31,6 +31,8 @@ interface CitaRepositoryInterface
 
     public function existeSolapamiento(int $medicoId, IntervaloTiempo $intervalo, ?int $excluirCitaId = null): bool;
 
+    public function existeSolapamientoPaciente(int $pacienteId, IntervaloTiempo $intervalo, ?int $excluirCitaId = null): bool;
+
     public function guardar(Cita $cita): Cita;
 
     /**

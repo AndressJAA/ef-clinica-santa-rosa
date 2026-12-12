@@ -11,6 +11,7 @@ const state = {
     pacienteSeleccionadoReserva: null,
     fichaActualDni: null,
     tabActual: 'citas',
+    ultimaApiRespuesta: null,
 };
 
 const hoyIso = () => {
@@ -21,13 +22,39 @@ const hoyIso = () => {
 
 const formatoSoles = (monto) => `S/ ${Number(monto || 0).toFixed(2)}`;
 
+function actualizarVisorApi(method, url, status, payload) {
+    state.ultimaApiRespuesta = { method, url, status, payload };
+
+    const badge = document.getElementById('api-viewer-badge');
+    const methodEl = document.getElementById('api-viewer-method');
+    const endpointEl = document.getElementById('api-viewer-endpoint');
+    const statusEl = document.getElementById('api-viewer-status');
+    const jsonEl = document.getElementById('api-viewer-json');
+    if (!badge || !methodEl || !endpointEl || !statusEl || !jsonEl) return;
+
+    const esExito = status >= 200 && status < 300;
+    const claseEstado = esExito
+        ? 'bg-emerald-50 text-emerald-700'
+        : 'bg-rose-50 text-rose-600';
+
+    badge.textContent = String(status);
+    badge.className = `tabular-nums px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${claseEstado}`;
+    methodEl.textContent = method;
+    endpointEl.textContent = url;
+    statusEl.textContent = String(status);
+    statusEl.className = `px-2 py-0.5 rounded-full font-semibold text-[11px] ${claseEstado}`;
+    jsonEl.textContent = JSON.stringify(payload, null, 2);
+}
+
 async function api(url, options = {}) {
+    const method = (options.method || 'GET').toUpperCase();
     const config = {
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         ...options,
     };
     const resp = await fetch(url, config);
     const json = await resp.json().catch(() => ({ ok: false, error: 'Respuesta inválida del servidor' }));
+    actualizarVisorApi(method, url, resp.status, json);
     if (!resp.ok || !json.ok) {
         const err = new Error(json.error || `Error HTTP ${resp.status}`);
         err.status = resp.status;
@@ -290,7 +317,63 @@ async function buscarPacienteReserva() {
         if (!enCache) {
             infoBox.classList.add('hidden');
             errBox.classList.remove('hidden');
+            document.getElementById('reserva-inline-registro').classList.remove('hidden');
         }
+    }
+}
+
+async function registrarPacienteInline() {
+    const dni = document.getElementById('reserva-dni').value.trim();
+    const nombres = document.getElementById('inline-pac-nombres').value.trim();
+    const apellidos = document.getElementById('inline-pac-apellidos').value.trim();
+    const telefono = document.getElementById('inline-pac-telefono').value.trim();
+    const email = document.getElementById('inline-pac-email').value.trim();
+    const direccion = document.getElementById('inline-pac-direccion').value.trim() || 'Chincha Alta';
+
+    if (!/^\d{8}$/.test(dni)) {
+        toast('Ingrese un DNI válido de 8 dígitos antes de registrar.', 'error');
+        return;
+    }
+    if (!nombres || !apellidos || !telefono || !email) {
+        toast('Complete Nombres, Apellidos, Teléfono y Correo del paciente.', 'error');
+        return;
+    }
+
+    const btn = document.getElementById('btn-guardar-paciente-inline');
+    const texto = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Guardando...';
+
+    try {
+        const res = await api('/api/pacientes', {
+            method: 'POST',
+            body: JSON.stringify({ dni, nombres, apellidos, telefono, email, direccion }),
+        });
+
+        const paciente = res.data;
+        upsertPacienteEnCache(paciente);
+        renderListaPacientes();
+        state.pacienteSeleccionadoReserva = paciente;
+
+        document.getElementById('reserva-paciente-error').classList.add('hidden');
+        const infoBox = document.getElementById('reserva-paciente-info');
+        infoBox.innerHTML = `
+            <div class="font-semibold">${escapeHtml(paciente.nombre_completo)} <span class="tabular-nums text-emerald-700">(DNI ${escapeHtml(paciente.dni)})</span></div>
+            <div class="mt-0.5 tabular-nums text-emerald-800/90">${escapeHtml(paciente.telefono)} · ${escapeHtml(paciente.email)}</div>
+        `;
+        infoBox.classList.remove('hidden');
+
+        document.getElementById('inline-pac-nombres').value = '';
+        document.getElementById('inline-pac-apellidos').value = '';
+        document.getElementById('inline-pac-telefono').value = '';
+        document.getElementById('inline-pac-email').value = '';
+
+        toast(`Paciente ${paciente.nombre_completo} registrado y seleccionado.`, 'ok');
+    } catch (e) {
+        toast(e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.textContent = texto;
     }
 }
 
@@ -623,21 +706,37 @@ window.cerrarModalReprogramar = () => {
 
 function renderBloquesReprogramacion(bloques) {
     const cont = document.getElementById('reprog-bloques');
-    cont.innerHTML = bloques.map(b => `
-        <button type="button" data-hora="${b.hora_inicio}"
-            class="reprog-slot tabular-nums px-2 py-1.5 rounded-xl text-xs font-semibold transition-all duration-150 ${
-                b.disponible
-                    ? 'bg-white text-[#1D1D1F] border border-black/[0.06] hover:border-[#0071E3] hover:text-[#0071E3]'
-                    : 'bg-rose-50 text-rose-600 border border-rose-200/70 hover:bg-rose-100'
+    const horaElegida = document.getElementById('reprog-hora-inicio').value.trim();
+
+    cont.innerHTML = bloques.map(b => {
+        const seleccionado = horaElegida === b.hora_inicio;
+        if (b.disponible) {
+            return `<button type="button" data-hora="${b.hora_inicio}"
+                class="reprog-slot tabular-nums px-2 py-1.5 rounded-xl text-xs font-semibold border transition-all duration-150 active:scale-[0.97] ${
+                    seleccionado
+                        ? 'bg-[#34C759] text-white border-[#34C759] shadow-sm'
+                        : 'bg-emerald-50 text-emerald-700 border-emerald-200/80 hover:bg-emerald-500 hover:text-white'
+                }"
+                title="Bloque libre de 30 minutos">
+                ${b.hora_inicio}
+            </button>`;
+        }
+
+        return `<button type="button" data-hora="${b.hora_inicio}"
+            class="reprog-slot tabular-nums px-2 py-1.5 rounded-xl text-xs font-medium border transition-all duration-150 line-through ${
+                seleccionado
+                    ? 'bg-[#6E6E73] text-white border-[#6E6E73]'
+                    : 'bg-[#E5E5EA]/90 text-[#6E6E73] border-black/[0.05] hover:bg-[#D1D1D6]'
             }"
-            title="${b.disponible ? 'Bloque libre' : 'Ocupado (validará HTTP 409)'}">
+            title="Ocupado (${escapeHtml(b.cita_codigo || '')} · al confirmar validará HTTP 409)">
             ${b.hora_inicio}
-        </button>
-    `).join('');
+        </button>`;
+    }).join('');
 
     cont.querySelectorAll('.reprog-slot').forEach(btn => {
         btn.addEventListener('click', () => {
             document.getElementById('reprog-hora-inicio').value = btn.dataset.hora;
+            renderBloquesReprogramacion(bloques);
         });
     });
 }
@@ -968,6 +1067,17 @@ function pintarReporte(d) {
 
 function configurarEventos() {
     document.getElementById('btn-buscar-paciente-reserva').addEventListener('click', buscarPacienteReserva);
+    document.getElementById('reserva-dni').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            buscarPacienteReserva();
+        }
+    });
+    document.getElementById('btn-toggle-inline-registro').addEventListener('click', () => {
+        document.getElementById('reserva-inline-registro').classList.toggle('hidden');
+    });
+    document.getElementById('btn-guardar-paciente-inline').addEventListener('click', registrarPacienteInline);
+
     document.getElementById('reserva-especialidad').addEventListener('change', poblarMedicosReserva);
     document.getElementById('reserva-medico').addEventListener('change', () => {
         cotizarReservaInstantanea();
@@ -993,6 +1103,10 @@ function configurarEventos() {
 
     document.getElementById('btn-refrescar-correos').addEventListener('click', () => cargarCorreos(false));
     document.getElementById('btn-generar-reporte').addEventListener('click', generarReporteDia);
+
+    document.getElementById('btn-toggle-api-viewer').addEventListener('click', () => {
+        document.getElementById('api-viewer-panel').classList.toggle('hidden');
+    });
 }
 
 document.addEventListener('DOMContentLoaded', inicializar);

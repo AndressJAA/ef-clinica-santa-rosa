@@ -99,12 +99,24 @@ final class CitaService
         $intervalo = IntervaloTiempo::desdeFechaYHora($fecha, $horaInicio);
         $citaNueva = $this->citaFactory->crear($paciente, $medico, $intervalo, $modalidad, $observaciones);
 
-        $citaGuardada = $this->citaRepo->ejecutarEnTransaccion(function () use ($citaNueva, $medico, $intervalo): Cita {
+        $citaGuardada = $this->citaRepo->ejecutarEnTransaccion(function () use ($citaNueva, $paciente, $medico, $intervalo): Cita {
             if ($this->citaRepo->existeSolapamiento((int) $medico->id(), $intervalo)) {
                 throw new ConflictoHorarioException(
                     sprintf(
                         'El médico %s ya tiene una cita PENDIENTE o CONFIRMADA en el bloque %s (%s - %s).',
                         $medico->nombreCompleto(),
+                        $intervalo->fecha(),
+                        $intervalo->horaInicio(),
+                        $intervalo->horaFin()
+                    )
+                );
+            }
+
+            if ($this->citaRepo->existeSolapamientoPaciente((int) $paciente->id(), $intervalo)) {
+                throw new ConflictoHorarioException(
+                    sprintf(
+                        'El paciente %s ya tiene otra cita PENDIENTE o CONFIRMADA en el bloque %s (%s - %s).',
+                        $paciente->nombreCompleto(),
                         $intervalo->fecha(),
                         $intervalo->horaInicio(),
                         $intervalo->horaFin()
@@ -189,6 +201,18 @@ final class CitaService
                         $nuevoIntervalo->horaInicio(),
                         $nuevoIntervalo->horaFin(),
                         $nuevoMedico->nombreCompleto()
+                    )
+                );
+            }
+
+            if ($this->citaRepo->existeSolapamientoPaciente((int) $cita->paciente()->id(), $nuevoIntervalo, $id)) {
+                throw new ConflictoHorarioException(
+                    sprintf(
+                        'El paciente %s ya tiene otra cita PENDIENTE o CONFIRMADA en el bloque %s (%s - %s). Se conservó intacta la cita original.',
+                        $cita->paciente()->nombreCompleto(),
+                        $nuevoIntervalo->fecha(),
+                        $nuevoIntervalo->horaInicio(),
+                        $nuevoIntervalo->horaFin()
                     )
                 );
             }
