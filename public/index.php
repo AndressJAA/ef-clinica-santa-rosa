@@ -24,7 +24,7 @@ require_once $rootPath . '/vendor/autoload.php';
 
 try {
     ConexionEloquent::inicializar($rootPath);
-    Migrator::ejecutarSiNecesario();
+    Migrator::run();
 } catch (Throwable $e) {
     if (str_starts_with($uriPath, '/api')) {
         JsonResponse::error(

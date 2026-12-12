@@ -15,16 +15,25 @@ final class Migrator
 {
     private static bool $ejecutadoEnPeticion = false;
 
-    public static function ejecutarSiNecesario(): array
+    public static function run(bool $forzar = false): array
     {
-        if (self::$ejecutadoEnPeticion) {
-            return ['ejecutado' => false, 'mensaje' => 'Migración ya verificada en esta petición.'];
+        return self::ejecutarSiNecesario($forzar);
+    }
+
+    public static function ejecutarSiNecesario(bool $forzar = false): array
+    {
+        $rutaMarcador = self::rutaMarcador();
+
+        if (!$forzar && (self::$ejecutadoEnPeticion || is_file($rutaMarcador))) {
+            self::$ejecutadoEnPeticion = true;
+            return ['ejecutado' => false, 'mensaje' => 'Esquema ya verificado en caché local.'];
         }
 
         $schema = Capsule::schema();
+        $tablasExistentes = self::obtenerTablasExistentes();
         $tablasCreadas = [];
 
-        if (!$schema->hasTable('especialidades')) {
+        if (!isset($tablasExistentes['especialidades'])) {
             $schema->create('especialidades', function (Blueprint $table): void {
                 $table->increments('id');
                 $table->string('nombre', 100)->unique();
@@ -35,7 +44,7 @@ final class Migrator
             $tablasCreadas[] = 'especialidades';
         }
 
-        if (!$schema->hasTable('medicos')) {
+        if (!isset($tablasExistentes['medicos'])) {
             $schema->create('medicos', function (Blueprint $table): void {
                 $table->increments('id');
                 $table->string('cmp', 20)->unique();
@@ -55,7 +64,7 @@ final class Migrator
             $tablasCreadas[] = 'medicos';
         }
 
-        if (!$schema->hasTable('pacientes')) {
+        if (!isset($tablasExistentes['pacientes'])) {
             $schema->create('pacientes', function (Blueprint $table): void {
                 $table->increments('id');
                 $table->char('dni', 8)->unique();
@@ -69,7 +78,7 @@ final class Migrator
             $tablasCreadas[] = 'pacientes';
         }
 
-        if (!$schema->hasTable('citas')) {
+        if (!isset($tablasExistentes['citas'])) {
             $schema->create('citas', function (Blueprint $table): void {
                 $table->increments('id');
                 $table->string('codigo', 30)->unique();
@@ -100,7 +109,7 @@ final class Migrator
             $tablasCreadas[] = 'citas';
         }
 
-        if (!$schema->hasTable('notificaciones_correo')) {
+        if (!isset($tablasExistentes['notificaciones_correo'])) {
             $schema->create('notificaciones_correo', function (Blueprint $table): void {
                 $table->increments('id');
                 $table->unsignedInteger('cita_id')->nullable();
@@ -124,12 +133,45 @@ final class Migrator
 
         $datosInsertados = self::sembrarDatosInicialesSiVacio();
         self::$ejecutadoEnPeticion = true;
+        @file_put_contents($rutaMarcador, date('c'));
 
         return [
             'ejecutado' => true,
             'tablas_creadas' => $tablasCreadas,
             'datos_sembrados' => $datosInsertados,
         ];
+    }
+
+    /**
+     * Obtiene todas las tablas existentes en una sola consulta SHOW TABLES.
+     *
+     * @return array<string, true>
+     */
+    private static function obtenerTablasExistentes(): array
+    {
+        $filas = Capsule::select('SHOW TABLES');
+        $existentes = [];
+
+        foreach ($filas as $fila) {
+            $valores = array_values((array) $fila);
+            if (!empty($valores[0])) {
+                $existentes[(string) $valores[0]] = true;
+            }
+        }
+
+        return $existentes;
+    }
+
+    private static function rutaMarcador(): string
+    {
+        $conexion = Capsule::connection();
+        $clave = md5(
+            (string) $conexion->getConfig('host') . ':' .
+            (string) $conexion->getConfig('port') . ':' .
+            (string) $conexion->getConfig('database')
+        );
+
+        return rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'clinica_santa_rosa_migrated_' . $clave . '.flag';
     }
 
     private static function sembrarDatosInicialesSiVacio(): bool

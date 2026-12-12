@@ -54,7 +54,7 @@ final class ReporteController
 
     public function setup(): void
     {
-        $resultado = Migrator::ejecutarSiNecesario();
+        $resultado = Migrator::run(true);
         JsonResponse::exito($resultado, 'Auto-setup de base de datos verificado.');
     }
 }
